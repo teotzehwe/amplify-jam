@@ -138,11 +138,11 @@ There are two parallel setups — keep them separate:
 
 | Role | GitHub | Vercel | URL |
 | --- | --- | --- | --- |
-| **Production** | `teotzehwe/amplify-jam` | `amplify-jam` | `https://amplify-jam.vercel.app` |
+| **Production** | `teotzehwe/amplify-jam` | `amplifyjam` | `https://app.amplifyforyouth.cc` |
 | **Testing** | `teotzehwe/amplify-jam-test` | `amplify-jam-test` | `https://amplify-jam-test.vercel.app` |
 
-1. Production: Vercel project **`amplify-jam`** ↔ GitHub `teotzehwe/amplify-jam`
-   ↔ apex `amplify-jam.vercel.app`.
+1. Production: Vercel project **`amplifyjam`** ↔ GitHub `teotzehwe/amplify-jam`
+   ↔ `app.amplifyforyouth.cc`.
 2. Testing: Vercel project **`amplify-jam-test`** ↔ GitHub
    `teotzehwe/amplify-jam-test`. Set `KV_PREFIX=amplify-test` so a shared Redis
    does not overwrite the live night. Use a different `KV_PREFIX` / `SUPABASE_JAM_ID`
@@ -163,7 +163,7 @@ There are two parallel setups — keep them separate:
 7. Smoke-check `/api/health` (`hasKv` true; `hasSupabaseUsers` true only when
    Supabase env vars are set) and open `/host`.
 
-Canonical public URL: `https://amplify-jam.vercel.app`.
+Canonical public URL: `https://app.amplifyforyouth.cc`.
 Testing URL: `https://amplify-jam-test.vercel.app`.
 
 Amplify picks its backend from the environment: a key-value store when one is

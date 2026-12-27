@@ -12,29 +12,35 @@ what is deliberately unfinished, and what not to break.
 
 | Piece | Value |
 | --- | --- |
-| URL | `https://amplify-jam.vercel.app` |
+| URL | **`https://app.amplifyforyouth.cc`** |
 | GitHub | [`teotzehwe/amplify-jam`](https://github.com/teotzehwe/amplify-jam) |
-| Vercel project | `amplify-jam` |
+| Vercel project | `amplifyjam` (no hyphen) — also answers at `https://amplifyjam.vercel.app` |
 | Redis prefix | default (`amplify`) |
 
 ### Testing / staging
 
 | Piece | Value |
 | --- | --- |
-| URL | `https://amplify-jam-test.vercel.app` (also `https://amplifyjam.vercel.app` while the old twin still exists) |
+| URL | `https://amplify-jam-test.vercel.app` |
 | GitHub | [`teotzehwe/amplify-jam-test`](https://github.com/teotzehwe/amplify-jam-test) — duplicate of production; push experiments here |
 | Vercel project | `amplify-jam-test` (git-linked to the test repo) |
 | Redis prefix | `KV_PREFIX=amplify-test` so a shared Upstash database does not collide with production |
 
 Keep them separate: ship features on `amplify-jam-test` first, then merge/cherry-pick into `amplify-jam` when ready for a real night.
 
-The older Vercel project **`amplifyjam`** used to auto-deploy from the production GitHub repo and share the live night. Prefer `amplify-jam-test` for staging. In Vercel → `amplifyjam` → Settings → Git, disconnect it from `amplify-jam` (or reconnect it to `amplify-jam-test` only) so production pushes cannot redeploy the twin.
+### Retired: do not share this address
+
+`https://amplify-jam.vercel.app` (**with** the hyphen) is not production, even
+though it has the same name as the repo. When checked on 2026-12-27 it was still
+serving an October build, from before accounts, with an empty night. Anyone who
+signs up there does not appear in the real jam. Redirect it to
+`app.amplifyforyouth.cc` or take it down.
 
 - **Default branch:** `main`
 
 ```bash
 node server.js     # no install step, no dependencies
-npm test           # 70+ tests
+npm test           # 100+ tests
 ```
 
 Read the commit messages before the code. They carry the reasoning for every
@@ -43,17 +49,17 @@ hand-written.
 
 ### Production deploy checklist
 
-Before a night, confirm all of these on the **amplify-jam** Vercel project:
+Before a night, confirm all of these on the **amplifyjam** Vercel project:
 
 1. **Upstash Redis** linked — `KV_REST_API_URL` + `KV_REST_API_TOKEN` set for Production
-2. **`HOST_KEY`** set to a secret you chose (not empty — hosted deploys never print one)
+2. **Supabase** reachable — `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` set, and the project not paused. There is no `HOST_KEY` any more; hosts sign in with an admin account
 3. **`vercel.json` routes** still send `^/api/(.*)$` → `/api/[...path]?path=$1` (without this, `/api/host/auth` 404s)
 4. **Deployment Protection / Vercel Authentication off** for the public jam URL (or musicians hit SSO)
-5. Smoke: `GET /api/health` → `hasKv: true`, `hasHostKey: true`; `GET /api/state` → `realtime: "poll"`; host unlock with your key
-6. Prefer the apex `amplify-jam.vercel.app` over `*-teotzehwe-3831s-projects.vercel.app` aliases
-7. Confirm GitHub → Vercel is wired to **amplify-jam** only (no second project auto-deploying `main` into a twin URL)
+5. Smoke: `GET https://app.amplifyforyouth.cc/api/health` → `ok: true`, `hasKv: true`, `hasSupabaseUsers: true`; `GET /api/state` → `realtime: "poll"`; sign in at `/host` with an admin account. Do this the day before, not at the door. `storeOk: false` means Redis **or** Supabase failed; if `/api/state` still loads, suspect Supabase
+6. Share only `app.amplifyforyouth.cc` — in links, QR codes and posters — never a `*.vercel.app` address
+7. Confirm GitHub `main` deploys to **amplifyjam** and nothing else
 
-Laptop hot spare: keep a folder with this repo + `node` on a USB. If Vercel dies, `node server.js` on venue wifi still runs the night from `data/jam.json`.
+Laptop hot spare: keep a folder with this repo + `node` on a USB. If Vercel dies, `node server.js` on venue wifi still runs the night from local files in `data/`.
 
 ---
 
@@ -135,7 +141,7 @@ src/signups.js       who signed up, who may be picked — pure functions, no I/O
 src/store.js         file + key-value backends, per-request isolation
 public/js/qr.js      QR encoder (no dependencies, works offline)
 public/              three screens; no build step, no framework
-test/                signups, API, QR, key-value backend, host key
+test/                signups, API, QR, key-value backend, accounts, reports
 ```
 
 **Zero dependencies, on purpose.** A jam night should start with `node
@@ -146,7 +152,7 @@ Adding a dependency is a real decision, not a convenience — weigh it.
 
 | | Laptop | Vercel |
 |---|---|---|
-| State | `data/jam.json` | Redis blob at `amplify:state` |
+| State | `data/jams/{id}.json` | Redis blob per jam at `amplify:jam:{id}:state` |
 | Updates | server-sent events | polling, ~2.5s |
 | Writes | direct | compare-and-set with replay |
 
@@ -220,12 +226,12 @@ token twice.
   ordering on every row. If someone asks for a warning when the spread gets
   lopsided, that is a reasonable thing to add — a nudge, not a veto.
 - **No jam code on the public URL.** Anyone with the link can sign up and
-  request songs; this was an explicit choice, not an oversight. The host key
-  still gates everything under `/api/host/*`.
+  request songs; this was an explicit choice, not an oversight. Admin
+  sign-in still gates everything under `/api/host/*`.
 - **No transport security of its own.** Fine behind HTTPS on Vercel. On a
   laptop, run it on the venue LAN, not the open internet.
-- **Single event per deployment.** State is one blob under one key. Multi-event
-  would start at `KV_PREFIX`.
+- **Many jams per deployment.** Admins create jam sessions from `/host`, and each
+  is its own blob. Accounts and the jam list are shared across them.
 - **Vocabulary is hardcoded** — "song", "instrument", "jam". Adapting to
   another domain means a vocabulary layer plus renaming those fields.
 - **Turn counts reset each night.** No season-long fairness.
@@ -263,7 +269,8 @@ npm test
   sign-ups test is the one that found both concurrency bugs. Keep it.** It is
   probabilistic; if you touch the store, run it 10+ times, not once.
 - `test/qr.test.js` — verified fixtures plus the format's structural rules.
-- `test/hostkey.test.js` — `HOST_KEY` overriding stored and generated keys.
+- `test/hostkey.test.js` — `HOST_KEY` stays retired; the console starts from admin
+  setup instead.
 
 `api.test.js` and `hostkey.test.js` each pick a random port (3400–3799 and
 3900–4199). They run in parallel and occasionally collide with each other or
